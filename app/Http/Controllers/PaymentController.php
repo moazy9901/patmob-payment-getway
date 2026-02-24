@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaymentProcessRequest;
 use App\Interfaces\PaymentGatewayInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
@@ -11,37 +13,28 @@ class PaymentController extends Controller
 
     public function __construct(PaymentGatewayInterface $paymentGateway)
     {
-
         $this->paymentGateway = $paymentGateway;
     }
 
-
-    public function paymentProcess(Request $request)
+    public function paymentProcess(PaymentProcessRequest $request)
     {
-
-        return $this->paymentGateway->sendPayment($request);
+        $validatedData = $request->validated();
+        return $this->paymentGateway->sendPayment($validatedData);
     }
 
-    public function callBack(Request $request): \Illuminate\Http\RedirectResponse
+    public function callBack(Request $request): JsonResponse
     {
-        $response = $this->paymentGateway->callBack($request);
-        if ($response) {
-
-            return redirect()->route('payment.success');
+        $isSuccess = $this->paymentGateway->callBack($request);
+        $data = $request->all();
+        if ($isSuccess) {
+            return response()->json([
+                'message' => 'Payment successful',
+                'data' => $data
+            ], 200);
         }
-        return redirect()->route('payment.failed');
-    }
-
-
-
-    public function success()
-    {
-
-        return view('payment-success');
-    }
-    public function failed()
-    {
-
-        return view('payment-failed');
+        return response()->json([
+            'message' => 'Payment failed',
+            'data' => $data
+        ], 400);
     }
 }
